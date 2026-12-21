@@ -14,5 +14,5 @@
  #include <math.h>
 +#endif
  #include <stdint.h>
- #include "common/sse.h"		// also includes darktable.h
+ #include "common/darktable.h"
  
