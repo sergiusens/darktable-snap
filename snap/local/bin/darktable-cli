@@ -1,0 +1,8 @@
+#!/bin/bash
+# Keep filenames and export options before --core. User overrides go last.
+args=()
+while (( $# )) && [[ $1 != --core ]]; do
+    args+=("$1")
+    shift
+done
+exec "$SNAP/usr/bin/darktable-cli" "${args[@]}" --core --configdir "$SNAP_USER_DATA" "${@:2}"
