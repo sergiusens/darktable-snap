@@ -10,11 +10,19 @@ platforms:
   amd64:
   arm64:
 
+lint:
+  ignore:
+    - classic
+
 apps:
   darktable:
     command: usr/bin/darktable --datadir $SNAP/usr/share/darktable --moduledir $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/darktable --configdir $SNAP_USER_DATA --localedir $SNAP/usr/share/locale
     extensions: [gnome]
-    environment:
+    environment: &darktable-env
+      # OpenCV needs the GNOME runtime's BLAS and LAPACK subdirectories.
+      LD_LIBRARY_PATH: $LD_LIBRARY_PATH:$SNAP/gnome-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/blas:$SNAP/gnome-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/lapack
+      GIT_EXEC_PATH: $SNAP/usr/lib/git-core
+      LIBHEIF_PLUGIN_PATH: $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libheif/plugins
       GTK_USE_PORTAL: 0
       DISABLE_WAYLAND: 1
     plugs:
@@ -26,11 +34,9 @@ apps:
       - network-bind
       - network-status
   cli:
-    command: usr/bin/darktable-cli --datadir $SNAP/usr/share/darktable --moduledir $SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/darktable --configdir $SNAP_USER_DATA --localedir $SNAP/usr/share/locale
+    command: bin/darktable-cli
     extensions: [gnome]
-    environment:
-      GTK_USE_PORTAL: 0
-      DISABLE_WAYLAND: 1
+    environment: *darktable-env
     plugs:
       - opengl
       - home
@@ -65,10 +71,22 @@ layout:
     bind: $SNAP/usr/share/git-core/templates
 
 build-packages:
-    - gcc-12
-    - g++-12
+    - gcc
+    - g++
+    - libblas3
+    - liblapack3
 
 parts:
+    cli-launcher:
+        plugin: dump
+        source: snap/local/bin
+        organize:
+            darktable-cli: bin/darktable-cli
+    heif-plugins:
+        plugin: nil
+        stage-packages:
+            - libheif-plugin-libde265
+            - libheif-plugin-x265
     opencl:
         plugin: nil
         stage-packages:
@@ -87,6 +105,10 @@ parts:
             - -DDONT_USE_INTERNAL_LUA=OFF
             # Don't overly optimize for build CPU-- stay generic
             - -DBINARY_PACKAGE_BUILD=ON
+            # Upstream pins and verifies the ONNX Runtime archive for both architectures.
+            - -DUSE_AI=ON
+            # Compressed LUTs require G'MIC, which the snap does not ship.
+            - -DUSE_GMIC=OFF
             - -DCMAKE_INCLUDE_SYSTEM_FLAG_C="isystem"
             - -DCMAKE_INCLUDE_SYSTEM_FLAG_CXX="isystem"
             - -DCMAKE_SYSTEM_PREFIX_PATH="${CRAFT_STAGE}/usr;/snap/gnome-46-2404-sdk/current/usr/;/usr"
@@ -97,6 +119,7 @@ parts:
           - usr/share/metainfo/org.darktable.darktable.appdata.xml
         stage-packages:
             - git
+            - libarchive13t64
             - libasn1-8-heimdal
             - libavif16
             - libcurl3-gnutls
@@ -117,21 +140,26 @@ parts:
             - liblensfun1
             - libnghttp2-14
             - libopenexr-3-1-30
+            - libpotrace0
             - libpugixml1v5
             - libroken19t64-heimdal
             - librtmp1
             - libsasl2-2
+            - libsdl2-2.0-0
             - libssh-4
             - libwind0-heimdal
         build-packages:
             - intltool
+            - libarchive-dev
             - libavif-dev
             - libexiv2-dev
+            - libgphoto2-dev
             - libgraphicsmagick1-dev
             - libheif-dev
             - liblensfun-dev
-            - libgphoto2-dev
             - libopenexr-dev
+            - libopenjp2-7-dev
+            - libpotrace-dev
             - libpugixml-dev
             - libsdl2-dev
             - libsm-dev
@@ -163,7 +191,7 @@ parts:
             - colord
 
     colord:
-      source: https://www.freedesktop.org/software/colord/releases/colord-gtk-0.3.0.tar.xz
+      source: https://deb.debian.org/debian/pool/main/c/colord-gtk/colord-gtk_0.3.0.orig.tar.xz
       source-checksum: sha256/b9466656d66d9a6ffbc2dd04fa91c8f6af516bf9efaacb69744eec0f56f3c1d0
       plugin: meson
       meson-parameters:
